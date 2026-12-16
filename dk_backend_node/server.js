@@ -6,16 +6,20 @@ const connectDB = require("./config/db");
 
 const app = express();
 
-// Trust reverse proxy headers (e.g. Render) so req.protocol reflects https
+// Trust reverse proxy headers (e.g. Vercel) so req.protocol reflects https
 app.set("trust proxy", 1);
 
-// Ensure uploads directory exists on ephemeral/fresh containers
-const uploadsDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
+// Normalize /api prefix so both /api/<route> (Vercel) and /<route> (local) work
+app.use((req, res, next) => {
+  if (req.url === "/api") {
+    req.url = "/";
+  } else if (req.url.startsWith("/api/")) {
+    req.url = req.url.slice(4);
+  }
+  next();
+});
 
-// MIDDLEWARE
+// CORS configuration
 const defaultOrigins = [
   "http://localhost:5173",
   "http://localhost:4173",
@@ -28,6 +32,13 @@ const envOrigins = (process.env.FRONTEND_URL || "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
+
+if (process.env.VERCEL_URL) {
+  envOrigins.push(`https://${process.env.VERCEL_URL}`);
+}
+if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+  envOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+}
 
 const allowedOrigins = new Set([...defaultOrigins, ...envOrigins]);
 
@@ -48,12 +59,32 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// IMAGE FOLDER ACCESS
-app.use("/uploads", express.static(uploadsDir));
+// Local image folder access (non-serverless local development)
+if (!process.env.VERCEL) {
+  const uploadsDir = path.join(__dirname, "uploads");
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  app.use("/uploads", express.static(uploadsDir));
+}
 
 // HEALTH CHECK
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "dk-store-backend" });
+});
+
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", service: "dk-store-backend" });
+});
+
+// Ensure MongoDB connection is ready before handling API routes
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    res.status(500).json({ status: "error", message: "Database connection failed" });
+  }
 });
 
 // ROUTES
@@ -63,11 +94,13 @@ app.use("/", require("./routes/customorder"));
 app.use("/", require("./routes/product"));
 app.use("/", require("./routes/admin"));
 
-// CONNECT DATABASE
-connectDB();
+// Start HTTP server only when run directly (local development)
+if (require.main === module) {
+  connectDB().catch(() => {});
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`🚀 Server running on port ${PORT}`);
+  });
+}
 
-// SERVER START
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
+module.exports = app;

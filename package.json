@@ -1,0 +1,16 @@
+{
+  "name": "dk-website",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix dk_app2 run build"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.3.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "mongoose": "^9.4.1",
+    "multer": "^2.1.1"
+  }
+}

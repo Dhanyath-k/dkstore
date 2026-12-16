@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const { put, del } = require("@vercel/blob");
 
 const Product = require("../models/product");
 
@@ -18,9 +19,6 @@ const verifyAdmin = (req, res, next) => {
 };
 
 const uploadsDir = path.join(__dirname, "../uploads");
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
 
 const getBaseUrl = (req) =>
   (process.env.BACKEND_URL || `${req.protocol}://${req.get("host")}`).replace(
@@ -28,17 +26,53 @@ const getBaseUrl = (req) =>
     ""
   );
 
-// IMAGE STORAGE
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsDir);
-  },
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + path.extname(file.originalname));
-  }
-});
+// Use memory storage for serverless compatibility (Vercel Blob in prod, disk fallback locally)
+const upload = multer({ storage: multer.memoryStorage() });
 
-const upload = multer({ storage });
+const saveProductImage = async (file, req) => {
+  const filename = `${Date.now()}${path.extname(file.originalname)}`;
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`products/${filename}`, file.buffer, {
+      access: "public",
+      contentType: file.mimetype
+    });
+    return blob.url;
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error(
+      "BLOB_READ_WRITE_TOKEN is required for persistent image uploads on Vercel"
+    );
+  }
+
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+
+  fs.writeFileSync(path.join(uploadsDir, filename), file.buffer);
+  return `${getBaseUrl(req)}/uploads/${filename}`;
+};
+
+const deleteProductImage = async (imgUrl) => {
+  if (!imgUrl) return;
+
+  if (
+    imgUrl.includes(".blob.vercel-storage.com") &&
+    process.env.BLOB_READ_WRITE_TOKEN
+  ) {
+    await del(imgUrl);
+    return;
+  }
+
+  if (imgUrl.includes("/uploads/") && !process.env.VERCEL) {
+    const fileName = imgUrl.split("/uploads/")[1];
+    const filePath = path.join(uploadsDir, fileName);
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  }
+};
 
 // GET ALL PRODUCTS
 router.get("/products", async (req, res) => {
@@ -59,9 +93,7 @@ router.post(
     try {
       const { name, category, price, material, quality, stock } = req.body;
 
-      const img = req.file
-        ? `${getBaseUrl(req)}/uploads/${req.file.filename}`
-        : "";
+      const img = req.file ? await saveProductImage(req.file, req) : "";
 
       const product = new Product({
         name,
@@ -78,7 +110,7 @@ router.post(
       res.json({ status: "success" });
     } catch (err) {
       console.log(err);
-      res.json({ status: "error" });
+      res.json({ status: "error", message: err.message });
     }
   }
 );
@@ -104,15 +136,10 @@ router.post(
       };
 
       if (req.file) {
-        updateData.img = `${getBaseUrl(req)}/uploads/${req.file.filename}`;
+        updateData.img = await saveProductImage(req.file, req);
 
-        if (oldProduct && oldProduct.img && oldProduct.img.includes("/uploads/")) {
-          const oldFileName = oldProduct.img.split("/uploads/")[1];
-          const oldPath = path.join(__dirname, "../uploads", oldFileName);
-
-          if (fs.existsSync(oldPath)) {
-            fs.unlinkSync(oldPath);
-          }
+        if (oldProduct && oldProduct.img) {
+          await deleteProductImage(oldProduct.img);
         }
       }
 
@@ -121,7 +148,7 @@ router.post(
       res.json({ status: "success" });
     } catch (err) {
       console.log(err);
-      res.json({ status: "error" });
+      res.json({ status: "error", message: err.message });
     }
   }
 );
@@ -131,13 +158,8 @@ router.post("/admin/delete-product", verifyAdmin, async (req, res) => {
   try {
     const product = await Product.findById(req.body.id);
 
-    if (product && product.img && product.img.includes("/uploads/")) {
-      const fileName = product.img.split("/uploads/")[1];
-      const filePath = path.join(__dirname, "../uploads", fileName);
-
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
+    if (product && product.img) {
+      await deleteProductImage(product.img);
     }
 
     await Product.findByIdAndDelete(req.body.id);
