@@ -17,10 +17,21 @@ const verifyAdmin = (req, res, next) => {
   }
 };
 
+const uploadsDir = path.join(__dirname, "../uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const getBaseUrl = (req) =>
+  (process.env.BACKEND_URL || `${req.protocol}://${req.get("host")}`).replace(
+    /\/+$/,
+    ""
+  );
+
 // IMAGE STORAGE
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, "uploads/");
+    cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
     cb(null, Date.now() + path.extname(file.originalname));
@@ -49,7 +60,7 @@ router.post(
       const { name, category, price, material, quality, stock } = req.body;
 
       const img = req.file
-        ? `http://localhost:5000/uploads/${req.file.filename}`
+        ? `${getBaseUrl(req)}/uploads/${req.file.filename}`
         : "";
 
       const product = new Product({
@@ -93,7 +104,7 @@ router.post(
       };
 
       if (req.file) {
-        updateData.img = `http://localhost:5000/uploads/${req.file.filename}`;
+        updateData.img = `${getBaseUrl(req)}/uploads/${req.file.filename}`;
 
         if (oldProduct && oldProduct.img && oldProduct.img.includes("/uploads/")) {
           const oldFileName = oldProduct.img.split("/uploads/")[1];

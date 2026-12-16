@@ -1,3 +1,5 @@
+import API_BASE_URL from "../config/api";
+
 export function AdminLoginPage({
   adminPassword,
   setAdminPassword,
@@ -34,7 +36,7 @@ export function AdminLoginPage({
           className="primary-cta-btn"
           onClick={async () => {
             try {
-              const res = await fetch("http://localhost:5000/admin/login", {
+              const res = await fetch(`${API_BASE_URL}/admin/login`, {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json"

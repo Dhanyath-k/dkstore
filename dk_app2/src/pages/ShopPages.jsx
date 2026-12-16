@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import API_BASE_URL from "../config/api";
+
 export function HomePage({
   setPage,
   searchQuery,
@@ -926,7 +928,7 @@ export function CustomOrderPage({
                 }
 
                 try {
-                  const res = await fetch("http://localhost:5000/custom-order", {
+                  const res = await fetch(`${API_BASE_URL}/custom-order`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({

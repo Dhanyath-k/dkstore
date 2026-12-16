@@ -16,6 +16,7 @@ import { Toast, SuccessPopup } from "./components/UIHelpers";
 import BottomNav from "./components/BottomNav";
 import "./App.css";
 import { useState, useEffect } from "react";
+import API_BASE_URL from "./config/api";
 
 
 
@@ -145,7 +146,7 @@ useEffect(() => {
       return;
     }
     try {
-      const res = await fetch("http://localhost:5000/register", {
+      const res = await fetch(`${API_BASE_URL}/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, mobile, address, password })
@@ -168,7 +169,7 @@ alert("Please fill all fields!");
       return;
     }
     try {
-      const res = await fetch("http://localhost:5000/login", {
+      const res = await fetch(`${API_BASE_URL}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mobile: loginMobile, password: loginPassword })
@@ -193,7 +194,7 @@ alert("Server error  !");
   const fetchOrders = async () => {
   try {
     const res = await fetch(
-      `http://localhost:5000/get-orders/${localStorage.getItem("userId")}`
+      `${API_BASE_URL}/get-orders/${localStorage.getItem("userId")}`
     );
 
     const data = await res.json();
@@ -210,7 +211,7 @@ const fetchAllRatings = async () => {
   for (let item of products) {
     try {
       const res = await fetch(
-        `http://localhost:5000/reviews/${encodeURIComponent(item.name + " Statue")}`
+        `${API_BASE_URL}/reviews/${encodeURIComponent(item.name + " Statue")}`
       );
       const data = await res.json();
       if (data.status === "success") {
@@ -227,7 +228,7 @@ const fetchAllRatings = async () => {
 
 const fetchProducts = async () => {
   try {
-    const res = await fetch("http://localhost:5000/products");
+    const res = await fetch(`${API_BASE_URL}/products`);
     const data = await res.json();
 
     if (data.status === "success") {
@@ -239,7 +240,7 @@ const fetchProducts = async () => {
 
 const fetchAllOrders = async () => {
   try {
-    const res = await fetch("http://localhost:5000/admin/all-orders");
+    const res = await fetch(`${API_BASE_URL}/admin/all-orders`);
     const data = await res.json();
     if (data.status === "success") setAllOrders(data.orders);
   } catch (err) {}
@@ -247,7 +248,7 @@ const fetchAllOrders = async () => {
 
 const fetchAllCustomOrders = async () => {
   try {
-    const res = await fetch("http://localhost:5000/admin/custom-orders");
+    const res = await fetch(`${API_BASE_URL}/admin/custom-orders`);
     const data = await res.json();
     if (data.status === "success") setAllCustomOrders(data.orders);
   } catch (err) {}
@@ -255,7 +256,7 @@ const fetchAllCustomOrders = async () => {
 
 const fetchAllUsers = async () => {
   try {
-    const res = await fetch("http://localhost:5000/admin/users");
+    const res = await fetch(`${API_BASE_URL}/admin/users`);
     const data = await res.json();
     if (data.status === "success") setAllUsers(data.users);
   } catch (err) {}
@@ -267,7 +268,7 @@ const fetchAllUsers = async () => {
       return;
     }
     try {
-      const res = await fetch("http://localhost:5000/update-profile", {
+      const res = await fetch(`${API_BASE_URL}/update-profile`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -306,7 +307,7 @@ setRecentlyViewed(prev => {
 
   try {
   const statsRes = await fetch(
-    `http://localhost:5000/product-stats/${encodeURIComponent(product.name + " Statue")}`
+    `${API_BASE_URL}/product-stats/${encodeURIComponent(product.name + " Statue")}`
   );
   const statsData = await statsRes.json();
   if (statsData.status === "success") {
@@ -318,7 +319,7 @@ setRecentlyViewed(prev => {
 
   try {
     const res = await fetch(
-  `http://localhost:5000/reviews/${encodeURIComponent(product.name + " Statue")}`
+  `${API_BASE_URL}/reviews/${encodeURIComponent(product.name + " Statue")}`
 );
 
     const data = await res.json();
@@ -549,7 +550,7 @@ setRecentlyViewed(prev => {
           setPlacingOrder(true);
 
           try {
-            const res = await fetch("http://localhost:5000/place-order", {
+            const res = await fetch(`${API_BASE_URL}/place-order`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -930,7 +931,7 @@ setRecentlyViewed(prev => {
                             key={status}
                             className={(order.status || "Order Placed") === status ? "status-btn-active" : ""}
                             onClick={async () => {
-                              const res = await fetch("http://localhost:5000/admin/update-order-status", {
+                              const res = await fetch(`${API_BASE_URL}/admin/update-order-status`, {
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({
@@ -1003,7 +1004,7 @@ setRecentlyViewed(prev => {
                         key={status}
                         className={(order.status || "New") === status ? "status-btn-active" : ""}
                         onClick={async () => {
-                          const res = await fetch("http://localhost:5000/admin/update-custom-order-status", {
+                          const res = await fetch(`${API_BASE_URL}/admin/update-custom-order-status`, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
@@ -1193,8 +1194,8 @@ setRecentlyViewed(prev => {
                     }
 
                     const url = editingProductId
-                      ? "http://localhost:5000/admin/update-product"
-                      : "http://localhost:5000/admin/add-product";
+                      ? `${API_BASE_URL}/admin/update-product`
+                      : `${API_BASE_URL}/admin/add-product`;
 
                     const formData = new FormData();
 
@@ -1328,7 +1329,7 @@ setRecentlyViewed(prev => {
                           <button
                             className="admin-delete-product"
                             onClick={async () => {
-                              const res = await fetch("http://localhost:5000/admin/delete-product", {
+                              const res = await fetch(`${API_BASE_URL}/admin/delete-product`, {
                                 method: "POST",
                                 headers: {
                                   "Content-Type": "application/json",

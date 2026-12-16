@@ -1,3 +1,5 @@
+import API_BASE_URL from "../config/api";
+
 export function OrdersPage({
   orders,
   searchQuery,
@@ -270,7 +272,7 @@ export function ReviewPage({
             }
 
             try {
-              const res = await fetch("http://localhost:5000/submit-review", {
+              const res = await fetch(`${API_BASE_URL}/submit-review`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
