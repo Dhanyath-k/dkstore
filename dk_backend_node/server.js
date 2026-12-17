@@ -11,8 +11,8 @@ app.set("trust proxy", 1);
 
 // Normalize /api prefix so both /api/<route> (Vercel) and /<route> (local) work
 app.use((req, res, next) => {
-  if (req.url === "/api") {
-    req.url = "/";
+  if (req.url === "/api" || req.url.startsWith("/api?")) {
+    req.url = "/" + req.url.slice(4);
   } else if (req.url.startsWith("/api/")) {
     req.url = req.url.slice(4);
   }
@@ -36,26 +36,36 @@ const envOrigins = (process.env.FRONTEND_URL || "")
 if (process.env.VERCEL_URL) {
   envOrigins.push(`https://${process.env.VERCEL_URL}`);
 }
+if (process.env.VERCEL_BRANCH_URL) {
+  envOrigins.push(`https://${process.env.VERCEL_BRANCH_URL}`);
+}
 if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
   envOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
 }
 
 const allowedOrigins = new Set([...defaultOrigins, ...envOrigins]);
 
-app.use(
+app.use((req, res, next) => {
+  const host = (req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
+  const sameOrigin = host ? `${req.protocol}://${host}` : null;
+
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       const normalizedOrigin = origin.replace(/\/+$/, "");
-      if (allowedOrigins.has(normalizedOrigin) || envOrigins.includes("*")) {
+      if (
+        (sameOrigin && normalizedOrigin === sameOrigin) ||
+        allowedOrigins.has(normalizedOrigin) ||
+        envOrigins.includes("*")
+      ) {
         return callback(null, true);
       }
       return callback(new Error("Not allowed by CORS"));
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
-  })
-);
+  })(req, res, next);
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

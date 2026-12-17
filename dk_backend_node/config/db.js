@@ -6,6 +6,10 @@ if (!cached) {
 }
 
 const connectDB = async () => {
+  if (process.env.VERCEL && !process.env.MONGODB_URI) {
+    throw new Error("MONGODB_URI environment variable is required on Vercel");
+  }
+
   const mongoUri = process.env.MONGODB_URI || "mongodb://localhost:27017/dkbase1";
 
   if (cached.conn && mongoose.connection.readyState === 1) {
